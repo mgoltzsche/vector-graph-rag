@@ -217,6 +217,7 @@ class VectorGraphRAG:
         metadatas: Optional[List[dict]] = None,
         extract_triplets: bool = True,
         show_progress: bool = True,
+        incremental: bool = False,
     ) -> ExtractionResult:
         """
         Add text strings to the knowledge base.
@@ -230,6 +231,8 @@ class VectorGraphRAG:
             metadatas: Optional list of metadata dicts.
             extract_triplets: Whether to extract triplets using LLM.
             show_progress: Whether to show progress bars.
+            incremental: Whether to preserve existing collections (default False).
+                        If True, the method skips clearing collections and preserves existing data.
 
         Returns:
             ExtractionResult with graph statistics.
@@ -253,7 +256,7 @@ class VectorGraphRAG:
             documents.append(Document(page_content=text, metadata=metadata, id=doc_id))
 
         return self.add_documents(
-            documents, extract_triplets=extract_triplets, show_progress=show_progress
+            documents, extract_triplets=extract_triplets, show_progress=show_progress, incremental=incremental
         )
 
     def add_documents(
@@ -261,6 +264,7 @@ class VectorGraphRAG:
         documents: List[Document],
         extract_triplets: bool = True,
         show_progress: bool = True,
+        incremental: bool = False,
     ) -> ExtractionResult:
         """
         Add Document objects to the knowledge base.
@@ -277,6 +281,8 @@ class VectorGraphRAG:
                        Pre-extracted triplets can be stored in metadata["triplets"].
             extract_triplets: Whether to extract triplets using LLM.
             show_progress: Whether to show progress bars.
+            incremental: Whether to preserve existing collections (default False).
+                        If True, the method skips clearing collections and preserves existing data.
 
         Returns:
             ExtractionResult with graph statistics.
@@ -368,9 +374,15 @@ class VectorGraphRAG:
                 }
             )
 
-        # Drop and recreate collections for fresh data
-        self._store.drop_collections()
-        self._store.create_collections(drop_existing=True)
+        # Handle collection management based on incremental mode
+        if not incremental:
+            # Drop and recreate collections for fresh data (default behavior)
+            self._store.drop_collections()
+            self._store.create_collections(drop_existing=True)
+        else:
+            # In incremental mode, preserve existing collections
+            # Ensure collections exist but don't drop them
+            self._store.create_collections(drop_existing=False)
 
         # Insert into Milvus
         if show_progress:
@@ -408,6 +420,7 @@ class VectorGraphRAG:
         self,
         documents: List[dict],
         show_progress: bool = True,
+        incremental: bool = False,
     ) -> ExtractionResult:
         """
         Add documents with pre-extracted triplets.
@@ -420,6 +433,8 @@ class VectorGraphRAG:
                        Optionally include "id" for custom document ID.
                        Each triplet is [subject, predicate, object].
             show_progress: Whether to show progress bars.
+            incremental: Whether to preserve existing collections (default False).
+                        If True, the method skips clearing collections and preserves existing data.
 
         Returns:
             ExtractionResult with graph statistics.
@@ -449,7 +464,7 @@ class VectorGraphRAG:
                 )
             )
 
-        return self.add_documents(docs, extract_triplets=False, show_progress=show_progress)
+        return self.add_documents(docs, extract_triplets=False, show_progress=show_progress, incremental=incremental)
 
     def query(
         self,

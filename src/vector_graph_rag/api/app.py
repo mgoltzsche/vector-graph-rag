@@ -432,6 +432,7 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
     async def add_documents(
         request: AddDocumentsRequest,
         graph_name: Optional[str] = Query(default=None, description="Graph name to use"),
+        incremental: bool = Query(default=False, description="Whether to incrementally add documents without clearing existing data"),
     ):
         """
         Add documents to the knowledge base.
@@ -455,13 +456,14 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
                     doc_data["id"] = request.ids[i]
                 documents_with_triplets.append(doc_data)
 
-            result = rag.add_documents_with_triplets(documents_with_triplets, show_progress=False)
+            result = rag.add_documents_with_triplets(documents_with_triplets, show_progress=False, incremental=incremental)
         else:
             result = rag.add_texts(
                 request.documents,
                 ids=request.ids,
                 extract_triplets=request.extract_triplets,
                 show_progress=False,
+                incremental=incremental,
             )
 
         return AddDocumentsResponse(
@@ -532,6 +534,7 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
         chunk_overlap: int = Form(200),
         extract_triplets: bool = Form(True),
         graph_name: Optional[str] = Form(None),
+        incremental: bool = Form(False),
     ):
         """
         Upload and import text documents directly.
